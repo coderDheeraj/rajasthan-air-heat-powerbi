@@ -1,22 +1,9 @@
-"""Builds a star schema for Power BI from the Rajasthan Air & Heat Watch gold tables.
-
-Put gold_daily.csv, gold_alerts.csv and districts.csv in data/raw/, then:
-
-    python src/build_model.py
-
-Output (data/model/):
-    dim_district.csv  district, division, lat/long   (33 rows)
-    dim_date.csv      calendar with Indian seasons
-    fact_daily.csv    one row per district per day
-    fact_alerts.csv   heat / poor-air alert days
-Also prints the headline numbers to quote in the report and README.
-"""
+# builds the star schema (dims + facts) for the power bi report from the pipeline's gold csvs
 from __future__ import annotations
 
 import csv
 from collections import defaultdict
 from datetime import date, timedelta
-
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,7 +15,8 @@ def load_districts() -> list[dict]:
     with open(RAW / "districts.csv", newline="", encoding="utf-8") as fh:
         return list(csv.DictReader(fh))
 
-# Rajasthan's 7 administrative divisions (33-district map).
+
+# 7 divisions of rajasthan
 DIVISIONS = {
     "Jaipur": ["Jaipur", "Alwar", "Dausa", "Jhunjhunu", "Sikar"],
     "Ajmer": ["Ajmer", "Bhilwara", "Nagaur", "Tonk"],
@@ -41,7 +29,8 @@ DIVISIONS = {
 DIVISION_OF = {d: div for div, ds in DIVISIONS.items() for d in ds}
 
 AQI_ORDER = {"Good": 1, "Satisfactory": 2, "Moderate": 3, "Poor": 4, "Very Poor": 5, "Severe": 6}
-HEAT_ORDER = {"Normal": 1, "Hot": 2, "Heatwave": 3, "Severe Heatwave": 4}
+# gold.sql writes "Severe heatwave", so compare in lowercase
+HEAT_ORDER = {"cold": 0, "normal": 1, "hot": 2, "heatwave": 3, "severe heatwave": 4}
 
 
 def season(m: int) -> tuple[str, int]:
@@ -71,7 +60,7 @@ def main() -> None:
     need = [RAW / f for f in ("gold_daily.csv", "gold_alerts.csv", "districts.csv")]
     lost = [p.name for p in need if not p.exists()]
     if lost:
-        raise SystemExit(f"Missing in data/raw/: {lost}. Copy them from the pipeline project.")
+        raise SystemExit(f"Missing in data/raw/: {lost}. Copy them from rajasthan-air-heat-watch.")
     OUT.mkdir(parents=True, exist_ok=True)
     districts = load_districts()
     missing = [d["district"] for d in districts if d["district"] not in DIVISION_OF]
@@ -88,7 +77,7 @@ def main() -> None:
     daily = read("gold_daily")
     for r in daily:
         r["aqi_rank"] = AQI_ORDER.get(r["aqi_category"], "")
-        r["heat_rank"] = HEAT_ORDER.get(r["heat_level"], "")
+        r["heat_rank"] = HEAT_ORDER.get(r["heat_level"].lower(), "")
         poor = r["aqi_rank"] != "" and r["aqi_rank"] >= 4
         heat = r["heat_rank"] != "" and r["heat_rank"] >= 3
         r["poor_air_day"] = int(poor)
@@ -114,7 +103,7 @@ def main() -> None:
             r["division"] = DIVISION_OF.get(r["district"], "")
         write("fact_alerts", alerts)
 
-    # ---- headline numbers for your report text ----
+    # quick summary
     aqi = [(float(r["india_aqi"]), r) for r in daily if r["india_aqi"]]
     worst_v, worst = max(aqi, key=lambda x: x[0])
     hot = max(daily, key=lambda r: float(r["temp_max_c"] or -99))
@@ -124,7 +113,7 @@ def main() -> None:
         poor_by[r["district"]] += r["poor_air_day"]
         both[r["district"]] += r["poor_air_day"] & r["heatwave_day"]
     top_poor = sorted(poor_by.items(), key=lambda x: -x[1])[:3]
-    print("\nHeadlines (write these in your own words on the report):")
+    print("\nsummary")
     print(f"  Period: {d0} to {d1}, {len(districts)} districts, {len(daily):,} district-days")
     print(f"  Worst air: {worst['district']} on {worst['day']}, India AQI {worst_v:.0f} ({worst['aqi_category']})")
     print(f"  Hottest: {hot['district']} on {hot['day']}, {hot['temp_max_c']} C")

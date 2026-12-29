@@ -1,6 +1,4 @@
-// Rajasthan Air & Heat Watch: DAX measures
-// In Power BI: select fact_daily > New measure, then paste ONE measure at a time.
-// Put all of them in a display folder or in an empty table named _Measures.
+// measures used in the report (kept in the _Measures table)
 
 Avg India AQI = ROUND ( AVERAGE ( fact_daily[india_aqi] ), 0 )
 
