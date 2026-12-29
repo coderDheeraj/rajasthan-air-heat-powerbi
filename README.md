@@ -25,4 +25,9 @@ python src/build_model.py
 ```
 Then open `Rajasthan_Air_Heat_Watch.pbix`, Home > Refresh.
 
-![Overview](docs/page1.png)
+## Report pages
+
+![Overview](docs/screenshots/overview.png)
+![Air quality](docs/screenshots/air-quality.png)
+![Heat analysis](docs/screenshots/Heat-analysis.png)
+![District detail](docs/screenshots/District-detail.png)
